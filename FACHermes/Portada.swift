@@ -76,6 +76,10 @@ struct EstadoDeLaAlarma: View {
                 PuntoVivo(color: color, tamano: 10, latiendo: e.conectado != false)
                 Text(titulo).font(.system(size: 22, weight: .black)).tracking(1).foregroundStyle(color)
             }
+            // Ícono animado de la alarma activa (como en Android)
+            if let a = real ?? sim, let dibujo = tipoIcono(a.tipo, a.icono, a.titulo) {
+                IconoAlarma(tipo: dibujo, color: color).frame(width: 110, height: 110)
+            }
             Text(detalle).font(.subheadline).foregroundStyle(Arpia.texto).multilineTextAlignment(.center)
         }
         .frame(maxWidth: 420)

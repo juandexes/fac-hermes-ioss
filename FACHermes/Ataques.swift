@@ -287,8 +287,9 @@ struct FilaTipo: View {
             // ROJO: alarma real
             Button(action: alReal) {
                 HStack(spacing: 12) {
-                    if esDesastre(tipo.clave, tipo.icono, tipo.nombre) {
-                        IconoDesastre().frame(width: 52, height: 52)
+                    // Quieto; se anima mientras se mantiene el dedo encima (como Android)
+                    if let dibujo = tipoIcono(tipo.clave, tipo.icono, tipo.nombre) {
+                        IconoAlarma(tipo: dibujo, alPresionar: true).frame(width: 52, height: 52)
                     } else {
                         Text(tipo.icono).font(.system(size: 34))
                     }
@@ -307,7 +308,7 @@ struct FilaTipo: View {
                 .overlay(Color.black.opacity(puedeReal ? 0 : 0.45))
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(EstiloQueAnima())
             .disabled(!puedeReal)
             .layoutPriority(1)
 

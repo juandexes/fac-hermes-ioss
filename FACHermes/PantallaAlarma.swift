@@ -25,8 +25,8 @@ struct PantallaAlarma: View {
                         .font(.system(size: 15, weight: .black)).tracking(3)
                         .foregroundStyle(tinta.opacity(0.9))
                         .padding(.top, 30)
-                    if !prueba && esDesastre(alarma.tipo, alarma.icono, alarma.titulo) {
-                        IconoDesastre(animar: !finalizada).frame(width: 170, height: 170)
+                    if !prueba, let dibujo = tipoIcono(alarma.tipo, alarma.icono, alarma.titulo) {
+                        IconoAlarma(tipo: dibujo, color: tinta, animar: !finalizada).frame(width: 170, height: 170)
                     } else {
                         Text(alarma.icono).font(.system(size: 96))
                             .scaleEffect(pulso && !finalizada ? 1.12 : 1)

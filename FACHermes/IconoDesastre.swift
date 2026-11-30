@@ -40,7 +40,7 @@ struct IconoDesastre: View {
     }
 }
 
-private enum DibujoDesastre {
+enum DibujoDesastre {
     static let noche = Color(hex: 0x14216B)          // contorno (azul noche, como el dibujo original)
     static let pared = Color(hex: 0xFFCB52)
     static let fronton = Color(hex: 0xFF9A1F)
