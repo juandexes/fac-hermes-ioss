@@ -1,0 +1,31 @@
+name: Compilar IPA
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generar proyecto Xcode
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Compilar (sin firmar; Sideloadly firma al instalar)
+        run: |
+          set -o pipefail
+          xcodebuild -project FACHermes.xcodeproj -scheme FACHermes -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | grep -E "error:|warning: unre|BUILD|\*\*" || true
+          test -d build/Build/Products/Release-iphoneos/FACHermes.app
+      - name: Empaquetar .ipa
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/FACHermes.app Payload/
+          zip -qry FACHermes.ipa Payload
+          ls -la FACHermes.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FACHermes-ipa
+          path: FACHermes.ipa
