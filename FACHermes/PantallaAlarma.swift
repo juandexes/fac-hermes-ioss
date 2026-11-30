@@ -25,8 +25,12 @@ struct PantallaAlarma: View {
                         .font(.system(size: 15, weight: .black)).tracking(3)
                         .foregroundStyle(tinta.opacity(0.9))
                         .padding(.top, 30)
-                    Text(alarma.icono).font(.system(size: 96))
-                        .scaleEffect(pulso && !finalizada ? 1.12 : 1)
+                    if !prueba && esDesastre(alarma.tipo, alarma.icono, alarma.titulo) {
+                        IconoDesastre(animar: !finalizada).frame(width: 170, height: 170)
+                    } else {
+                        Text(alarma.icono).font(.system(size: 96))
+                            .scaleEffect(pulso && !finalizada ? 1.12 : 1)
+                    }
                     Text(alarma.titulo)
                         .font(.system(size: 30, weight: .black))
                         .multilineTextAlignment(.center)

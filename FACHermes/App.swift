@@ -53,6 +53,11 @@ struct Raiz: View {
                     .transition(.opacity)
                     .zIndex(10)
             }
+            // Bloqueo total: sin archivo de acceso vigente no se ve nada más
+            if let falta = e.faltaAcceso {
+                PantallaArchivoAcceso(mensaje: falta)
+                    .zIndex(15)
+            }
             if let t = e.toast {
                 VStack {
                     Spacer()

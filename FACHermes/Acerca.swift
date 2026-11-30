@@ -30,10 +30,11 @@ struct PantallaAcerca: View {
                             .font(.subheadline).foregroundStyle(Arpia.textoSuave)
                     }
 
-                    Seccion(titulo: "Los tres tipos de alarma", icono: "light.beacon.max.fill")
+                    Seccion(titulo: "Los cuatro tipos de alarma", icono: "light.beacon.max.fill")
                     filaTipo("⚔️", "Ataque a la unidad", "Hostigamiento, ataque armado, explosivos o intrusión hostil contra la base.")
                     filaTipo("✈️", "Accidente aéreo", "Accidente de una aeronave dentro de la base o en sus alrededores.")
                     filaTipo("🛸", "Ataque con dron", "Dron con explosivos o dron hostil sobrevolando o atacando la base.")
+                    filaTipo("🏚️", "Desastre natural", "Sismo, inundación, deslizamiento, vendaval u otro desastre natural que afecta la base.")
 
                     Seccion(titulo: "Real y simulacro", icono: "circle.lefthalf.filled")
                     Tarjeta(acento: Arpia.rojo) {

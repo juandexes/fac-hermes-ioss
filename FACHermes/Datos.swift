@@ -6,6 +6,8 @@ import Foundation
 struct ErrorServidor: LocalizedError {
     let codigo: Int
     let mensaje: String
+    /// Qué archivo llave pidió el servidor: "acceso" o "maestra" (ver Llaves.swift)
+    var falta: String? = nil
     var errorDescription: String? { mensaje }
 }
 
@@ -37,16 +39,21 @@ enum Red {
         var r = URLRequest(url: u, timeoutInterval: espera)
         r.httpMethod = metodo
         r.setValue("application/json", forHTTPHeaderField: "Accept")
-        r.setValue("HermesIOS/2.7", forHTTPHeaderField: "User-Agent")
+        r.setValue("HermesIOS/2.9", forHTTPHeaderField: "User-Agent")
+        // Archivos llave: el de acceso en todo; el maestro, en lo que cambia algo
+        if let t = Llaves.token(Llaves.acceso) { r.setValue(t, forHTTPHeaderField: "X-Hermes-Acceso") }
+        if metodo != "GET", let t = Llaves.token(Llaves.maestra) { r.setValue(t, forHTTPHeaderField: "X-Hermes-Maestra") }
         if let cuerpo = cuerpo {
             r.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
             r.httpBody = try JSONSerialization.data(withJSONObject: cuerpo)
         }
         let (datos, respuesta) = try await sesion.data(for: r)
-        let codigo = (respuesta as? HTTPURLResponse)?.statusCode ?? 0
+        let http = respuesta as? HTTPURLResponse
+        let codigo = http?.statusCode ?? 0
         let json: Any = (try? JSONSerialization.jsonObject(with: datos, options: [.fragmentsAllowed])) ?? [String: Any]()
         if !(200..<300).contains(codigo) {
-            throw ErrorServidor(codigo: codigo, mensaje: mensajeDeError(json, codigo))
+            throw ErrorServidor(codigo: codigo, mensaje: mensajeDeError(json, codigo),
+                                falta: http?.value(forHTTPHeaderField: "x-hermes-falta"))
         }
         return json
     }
@@ -94,6 +101,12 @@ enum Red {
             }
         }
         return e.localizedDescription
+    }
+
+    /// Borra una cookie del servidor por su nombre (p. ej. la del archivo maestro).
+    static func borrarCookie(_ nombre: String) {
+        guard let u = url("/"), let cookies = HTTPCookieStorage.shared.cookies(for: u) else { return }
+        cookies.filter { $0.name == nombre }.forEach { HTTPCookieStorage.shared.deleteCookie($0) }
     }
 
     /// Cierra la sesión también en el teléfono: borra las cookies del servidor.
@@ -217,7 +230,7 @@ struct TipoAlarma: Identifiable {
     /// Los tipos tal como los define el servidor (alarmas.py), en su orden.
     static func leer(_ j: [String: Any]) -> [TipoAlarma] {
         guard let t = j["tipos"] as? [String: Any] else { return [] }
-        let orden = ["ataque", "accidente", "dron"]
+        let orden = ["ataque", "accidente", "dron", "desastre"]
         let claves = t.keys.sorted { a, b in
             let ia = orden.firstIndex(of: a) ?? 99, ib = orden.firstIndex(of: b) ?? 99
             return ia == ib ? a < b : ia < ib

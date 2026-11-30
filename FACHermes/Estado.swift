@@ -97,6 +97,9 @@ final class Estado: ObservableObject {
     @Published var mostrarIngreso = false
     @Published var toast: String? = nil
     @Published var ultimaRevision: Date? = nil
+    /// Mensaje del servidor cuando falta el archivo de acceso vigente: mientras
+    /// no sea nil la app solo muestra la pantalla que lo pide (bloqueo total).
+    @Published var faltaAcceso: String? = nil
 
     private var avisadas: Set<Int> = Set(UserDefaults.standard.array(forKey: "avisadas") as? [Int] ?? [])
     private var tarea: Task<Void, Never>?
@@ -134,8 +137,12 @@ final class Estado: ObservableObject {
             let lista = ((j["alarmas"] as? [[String: Any]]) ?? []).map { Alarma($0) }
             conectado = true
             ultimaRevision = Date()
+            if faltaAcceso != nil { faltaAcceso = nil }
             if lista != alarmas { alarmas = lista }
             procesar(lista)
+        } catch let s as ErrorServidor where s.falta == Llaves.acceso {
+            conectado = true
+            if faltaAcceso != s.mensaje { faltaAcceso = s.mensaje }
         } catch {
             conectado = false
         }

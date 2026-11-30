@@ -20,6 +20,11 @@ struct PantallaAtaques: View {
     @State private var ocupado = false
     @State private var porFinalizar: Alarma? = nil
     @State private var avisarFin = true
+    // Archivo maestro: activar, simular y finalizar lo piden (además del privilegio)
+    @State private var tieneMaestra = Llaves.tiene(Llaves.maestra)
+    @State private var pedirMaestra: PedidoMaestra? = nil
+    @State private var quitarMaestra = false
+    private let sinMaestra = "Para activar o finalizar alarmas cargue el ARCHIVO MAESTRO (.hermes) en este celular."
 
     var body: some View {
         let puedeReal = e.puede("alarmas")
@@ -42,14 +47,19 @@ struct PantallaAtaques: View {
                             BotonPrincipal(texto: "Iniciar sesión", icono: "key.fill") { e.mostrarIngreso = true }
                         }
                     }
+                    if e.usuario != nil && (puedeReal || puedeSimular) {
+                        TarjetaArchivoMaestro(tiene: tieneMaestra,
+                                              alCargar: { pedirMaestra = PedidoMaestra(mensaje: sinMaestra, reintento: {}) },
+                                              alQuitar: { quitarMaestra = true })
+                    }
                     if let tipos = tipos {
                         ForEach(tipos) { t in
                             FilaTipo(tipo: t,
                                      puedeReal: puedeReal && !ocupado,
                                      puedeSimular: puedeSimular && !ocupado,
                                      conSesion: e.usuario != nil,
-                                     alReal: { pedido = Pedido(tipo: t, simulacro: false) },
-                                     alSimular: { pedido = Pedido(tipo: t, simulacro: true) })
+                                     alReal: { abrirPedido(Pedido(tipo: t, simulacro: false)) },
+                                     alSimular: { abrirPedido(Pedido(tipo: t, simulacro: true)) })
                         }
                     } else if let err = errorTipos {
                         Mensaje(texto: "Sin conexión con el servidor: \(err)", tipo: .error)
@@ -71,7 +81,13 @@ struct PantallaAtaques: View {
                             }
                         }
                         ForEach(e.alarmas) { a in
-                            TarjetaActiva(alarma: a, puedeFinalizar: puedeReal && !ocupado) { porFinalizar = a }
+                            TarjetaActiva(alarma: a, puedeFinalizar: puedeReal && !ocupado) {
+                                if Llaves.tiene(Llaves.maestra) {
+                                    porFinalizar = a
+                                } else {
+                                    pedirMaestra = PedidoMaestra(mensaje: sinMaestra) { porFinalizar = a }
+                                }
+                            }
                         }
                     }
                     Spacer(minLength: 40)
@@ -89,6 +105,25 @@ struct PantallaAtaques: View {
             }
             .presentationDetents([.medium, .large])
         }
+        .sheet(item: $pedirMaestra) { p in
+            DialogoArchivoMaestro(pedido: p) {
+                tieneMaestra = true
+                aviso = ("🗝️ Archivo maestro cargado en este celular.", .ok)
+                // Se repite lo que se quería hacer, cuando ya cerró esta hoja
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { p.reintento() }
+            }
+            .presentationDetents([.medium])
+        }
+        .alert("¿Quitar el archivo maestro?", isPresented: $quitarMaestra) {
+            Button("Quitar", role: .destructive) {
+                Llaves.quitar(Llaves.maestra)
+                tieneMaestra = false
+                aviso = ("🗝️ Se quitó el archivo maestro de este celular.", .aviso)
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Este celular ya no podrá activar ni finalizar alarmas hasta que lo vuelvas a cargar.")
+        }
         .alert("¿Finalizar esta alarma?", isPresented: Binding(get: { porFinalizar != nil }, set: { if !$0 { porFinalizar = nil } })) {
             Button("Finalizar", role: .destructive) {
                 if let a = porFinalizar { Task { await finalizar(a) } }
@@ -97,6 +132,25 @@ struct PantallaAtaques: View {
             Button("Cancelar", role: .cancel) { porFinalizar = nil }
         } message: {
             Text("«\(porFinalizar?.titulo ?? "")» se quitará de todas las pantallas." + (avisarFin ? "\n\nSe avisará el fin por SMS/WhatsApp." : ""))
+        }
+    }
+
+    /// Sin archivo maestro ni se abre la confirmación: primero el archivo.
+    private func abrirPedido(_ p: Pedido) {
+        if Llaves.tiene(Llaves.maestra) {
+            pedido = p
+        } else {
+            pedirMaestra = PedidoMaestra(mensaje: sinMaestra) { pedido = p }
+        }
+    }
+
+    /// El servidor pidió el archivo maestro (falta o fue reemplazado): se pide y se repite.
+    private func pedirMaestraPorError(_ s: ErrorServidor, reintento: @escaping () -> Void) {
+        Llaves.quitar(Llaves.maestra)
+        tieneMaestra = false
+        // Espera a que se cierre la hoja de confirmación antes de abrir otra
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            pedirMaestra = PedidoMaestra(mensaje: s.mensaje, reintento: reintento)
         }
     }
 
@@ -129,6 +183,8 @@ struct PantallaAtaques: View {
             aviso = ((p.simulacro ? "🟡 Simulacro «\(p.tipo.nombre)» activado." : "🚨 Alarma «\(p.tipo.nombre)» activada.")
                      + " Ya aparece en todas las pantallas.", p.simulacro ? .aviso : .ok)
             await e.revisar()
+        } catch let s as ErrorServidor where s.falta == Llaves.maestra {
+            pedirMaestraPorError(s) { pedido = p }
         } catch {
             aviso = ("❌ " + Red.explicar(error), .error)
         }
@@ -142,6 +198,8 @@ struct PantallaAtaques: View {
             let n = entero(r, "avisos_fin") ?? 0
             aviso = ("✅ Alarma finalizada." + (n > 0 ? " Se avisó el fin a \(n) contacto(s)." : ""), .ok)
             await e.revisar()
+        } catch let s as ErrorServidor where s.falta == Llaves.maestra {
+            pedirMaestraPorError(s) { porFinalizar = a }
         } catch {
             aviso = ("❌ " + Red.explicar(error), .error)
         }
@@ -228,7 +286,11 @@ struct FilaTipo: View {
             // ROJO: alarma real
             Button(action: alReal) {
                 HStack(spacing: 12) {
-                    Text(tipo.icono).font(.system(size: 34))
+                    if esDesastre(tipo.clave, tipo.icono, tipo.nombre) {
+                        IconoDesastre().frame(width: 52, height: 52)
+                    } else {
+                        Text(tipo.icono).font(.system(size: 34))
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tipo.nombre).font(.system(size: 18, weight: .black)).foregroundStyle(.white)
                             .multilineTextAlignment(.leading)
