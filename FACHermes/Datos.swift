@@ -39,7 +39,7 @@ enum Red {
         var r = URLRequest(url: u, timeoutInterval: espera)
         r.httpMethod = metodo
         r.setValue("application/json", forHTTPHeaderField: "Accept")
-        r.setValue("HermesIOS/2.9", forHTTPHeaderField: "User-Agent")
+        r.setValue("HermesIOS/3.0", forHTTPHeaderField: "User-Agent")
         // Archivos llave: el de acceso en todo; el maestro, en lo que cambia algo
         if let t = Llaves.token(Llaves.acceso) { r.setValue(t, forHTTPHeaderField: "X-Hermes-Acceso") }
         if metodo != "GET", let t = Llaves.token(Llaves.maestra) { r.setValue(t, forHTTPHeaderField: "X-Hermes-Maestra") }

@@ -27,7 +27,6 @@ struct PantallaAdministracion: View {
     private let opciones: [Opcion] = [
         Opcion(titulo: "Dispositivos y contactos", detalle: "Quién recibe las alarmas y por qué canal", icono: "iphone.radiowaves.left.and.right", color: Arpia.cielo, pagina: "dispositivos.html", permiso: "dispositivos"),
         Opcion(titulo: "Usuarios y privilegios", detalle: "Crear usuarios, rangos y permisos", icono: "person.3.fill", color: Arpia.dorado, pagina: "usuarios.html", soloRoot: true),
-        Opcion(titulo: "Activar o desactivar páginas", detalle: "Bloquear partes del sistema para el personal", icono: "lock.fill", color: Arpia.aviso, pagina: "paginas.html", soloRoot: true),
     ]
 
     var body: some View {
@@ -53,14 +52,18 @@ struct PantallaAdministracion: View {
                             if e.usuario == nil { e.mostrarIngreso = true } else { confirmarBorrado = true }
                         }
 
-                        Seccion(titulo: "La aplicación", icono: "app.badge")
-                        FilaModulo(titulo: "Términos y datos", detalle: "Tratamiento de datos e información reservada",
-                                   icono: "doc.text.fill", color: Arpia.textoSuave, bloqueo: nil) {
-                            abierta = Opcion(titulo: "Términos y datos", detalle: "", icono: "", color: .clear, pagina: "legal.html")
-                        }
-
                         Seccion(titulo: "Modo desarrollador", icono: "hammer.fill")
                         desarrollador
+
+                        // Créditos del proyecto (lo único que quedó de «Acerca del proyecto»)
+                        Seccion(titulo: "Créditos", icono: "person.text.rectangle")
+                        Tarjeta {
+                            Text("FAC · HERMES · Sistema de Alerta Temprana").font(.subheadline.weight(.bold))
+                            Text("Diseño, desarrollo y documentación: CD1 Juan Esteban Rodríguez Candela")
+                                .font(.caption).foregroundStyle(Arpia.dorado)
+                            Text("Escuela Militar de Aviación «Marco Fidel Suárez» (EMAVI) · Comando Aéreo de Combate N.º 7 · 2026")
+                                .font(.caption).foregroundStyle(Arpia.textoSuave)
+                        }
 
                         Text("Servidor: \(Red.base.replacingOccurrences(of: "http://", with: "")) · v\(versionApp)")
                             .font(.caption.monospaced()).foregroundStyle(Arpia.textoTenue)

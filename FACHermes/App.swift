@@ -89,9 +89,6 @@ struct Pestanas: View {
             PantallaAdministracion()
                 .tabItem { Label("Administración", systemImage: "gearshape.fill") }
                 .tag(Pestana.admin)
-            PantallaAcerca()
-                .tabItem { Label("Acerca", systemImage: "info.circle.fill") }
-                .tag(Pestana.acerca)
         }
         .tint(Arpia.cielo)
     }

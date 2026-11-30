@@ -24,7 +24,7 @@ struct PantallaAtaques: View {
     @State private var tieneMaestra = Llaves.tiene(Llaves.maestra)
     @State private var pedirMaestra: PedidoMaestra? = nil
     @State private var quitarMaestra = false
-    private let sinMaestra = "Para activar o finalizar alarmas cargue el ARCHIVO MAESTRO (.hermes) en este celular."
+    private let sinMaestra = "Para activar o finalizar alarmas autorice este celular con el ARCHIVO MAESTRO (.hermes). Se carga una sola vez."
 
     var body: some View {
         let puedeReal = e.puede("alarmas")
@@ -106,23 +106,24 @@ struct PantallaAtaques: View {
             .presentationDetents([.medium, .large])
         }
         .sheet(item: $pedirMaestra) { p in
-            DialogoArchivoMaestro(pedido: p) {
+            DialogoArchivoMaestro(pedido: p) { borrado in
                 tieneMaestra = true
-                aviso = ("🗝️ Archivo maestro cargado en este celular.", .ok)
+                aviso = (borrado ? "🗝️ Celular autorizado. El archivo maestro se borró del teléfono."
+                                 : "🗝️ Celular autorizado. Por seguridad, borra el archivo maestro del teléfono.", .ok)
                 // Se repite lo que se quería hacer, cuando ya cerró esta hoja
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { p.reintento() }
             }
             .presentationDetents([.medium])
         }
-        .alert("¿Quitar el archivo maestro?", isPresented: $quitarMaestra) {
+        .alert("¿Quitar la autorización?", isPresented: $quitarMaestra) {
             Button("Quitar", role: .destructive) {
                 Llaves.quitar(Llaves.maestra)
                 tieneMaestra = false
-                aviso = ("🗝️ Se quitó el archivo maestro de este celular.", .aviso)
+                aviso = ("🗝️ Se quitó la autorización de este celular.", .aviso)
             }
             Button("Cancelar", role: .cancel) {}
         } message: {
-            Text("Este celular ya no podrá activar ni finalizar alarmas hasta que lo vuelvas a cargar.")
+            Text("Este celular ya no podrá activar ni finalizar alarmas hasta que se vuelva a cargar el archivo maestro.")
         }
         .alert("¿Finalizar esta alarma?", isPresented: Binding(get: { porFinalizar != nil }, set: { if !$0 { porFinalizar = nil } })) {
             Button("Finalizar", role: .destructive) {

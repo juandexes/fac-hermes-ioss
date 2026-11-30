@@ -80,7 +80,7 @@ enum Avisos {
 
 // MARK: - Estado de la app (lo que en Android es EstadoApp + VigilanciaService)
 
-enum Pestana: Hashable { case ataques, admin, acerca }
+enum Pestana: Hashable { case ataques, admin }
 
 @MainActor
 final class Estado: ObservableObject {

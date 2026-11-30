@@ -5,8 +5,10 @@ import UniformTypeIdentifiers
 //
 //   ACCESO   sin él vigente el servidor no responde nada, ni alarmas: la app
 //            se tapa entera y lo pide (PantallaArchivoAcceso).
-//   MAESTRA  activar, simular y finalizar alarmas lo piden además de la
-//            sesión con privilegio (DialogoArchivoMaestro).
+//   MAESTRA  autoriza ESTE celular (una vez) para activar, simular y
+//            finalizar alarmas, además de la sesión con privilegio. El
+//            servidor anota el equipo y devuelve su credencial; el archivo
+//            se borra del teléfono. Vale hasta que se genere otro maestro.
 //
 // El servidor comprueba el archivo y devuelve su «token» cifrado: eso se
 // guarda en el teléfono y viaja en las cabeceras X-Hermes-Acceso / X-Hermes-Maestra.
@@ -22,8 +24,10 @@ enum Llaves {
     static func tiene(_ clase: String) -> Bool { token(clase) != nil }
 
     /// Lee el archivo elegido, lo comprueba en el servidor y, si es de la clase
-    /// esperada y está vigente, lo guarda en este teléfono.
-    static func cargar(url: URL, clase: String) async throws {
+    /// esperada y está vigente, guarda lo que devuelve el servidor. El archivo
+    /// maestro se borra después (el celular ya quedó autorizado). Devuelve si se borró.
+    @discardableResult
+    static func cargar(url: URL, clase: String) async throws -> Bool {
         let permiso = url.startAccessingSecurityScopedResource()
         defer { if permiso { url.stopAccessingSecurityScopedResource() } }
         let datos = try Data(contentsOf: url)
@@ -35,6 +39,8 @@ enum Llaves {
             throw ErrorServidor(codigo: 0, mensaje: "El servidor no devolvió el archivo.")
         }
         UserDefaults.standard.set(t, forKey: "llave_\(clase)")
+        guard clase == maestra else { return false }
+        return (try? FileManager.default.removeItem(at: url)) != nil
     }
 
     static func quitar(_ clase: String) {
@@ -47,7 +53,7 @@ enum Llaves {
 /// Botón que abre el selector de archivos de iOS y carga el .hermes elegido.
 struct ElegirArchivoHermes: View {
     let clase: String
-    let alCargar: () -> Void
+    let alCargar: (Bool) -> Void      // recibe si el archivo se borró del teléfono
     @State private var abrir = false
     @State private var ocupado = false
     @State private var error: String? = nil
@@ -66,9 +72,9 @@ struct ElegirArchivoHermes: View {
             error = nil
             Task { @MainActor in
                 do {
-                    try await Llaves.cargar(url: url, clase: clase)
+                    let borrado = try await Llaves.cargar(url: url, clase: clase)
                     ocupado = false
-                    alCargar()
+                    alCargar(borrado)
                 } catch let fallo {
                     ocupado = false
                     error = "❌ " + Red.explicar(fallo)
@@ -102,7 +108,7 @@ struct PantallaArchivoAcceso: View {
                     Text("Lo entrega el administrador del sistema (archivo .hermes). Mientras no esté cargado y vigente, esta app no funciona: tampoco llegan las alarmas.")
                         .font(.footnote).foregroundStyle(Arpia.textoSuave)
                         .multilineTextAlignment(.center)
-                    ElegirArchivoHermes(clase: Llaves.acceso) {
+                    ElegirArchivoHermes(clase: Llaves.acceso) { _ in
                         e.faltaAcceso = nil
                         e.avisar("✅ Archivo de acceso cargado")
                         Task { await e.revisar(); await e.cargarUsuario() }
@@ -126,18 +132,18 @@ struct PedidoMaestra: Identifiable {
 
 struct DialogoArchivoMaestro: View {
     let pedido: PedidoMaestra
-    let alCargar: () -> Void
+    let alCargar: (Bool) -> Void
     @Environment(\.dismiss) private var cerrar
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("🗝️ Archivo maestro").font(.title2.weight(.black)).foregroundStyle(.white)
+            Text("🗝️ Autorizar este celular").font(.title2.weight(.black)).foregroundStyle(.white)
             Text(pedido.mensaje).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-            Text("Solo para quien activa y finaliza alarmas. Queda guardado en este celular hasta que lo quites.")
+            Text("Se carga una sola vez: el celular queda autorizado hasta que se genere otro archivo maestro, y el archivo se borra del teléfono.")
                 .font(.caption).foregroundStyle(.white.opacity(0.8))
-            ElegirArchivoHermes(clase: Llaves.maestra) {
+            ElegirArchivoHermes(clase: Llaves.maestra) { borrado in
                 cerrar()
-                alCargar()
+                alCargar(borrado)
             }
             Button("Cancelar") { cerrar() }
                 .foregroundStyle(.white)
@@ -157,15 +163,15 @@ struct TarjetaArchivoMaestro: View {
 
     var body: some View {
         Tarjeta(acento: tiene ? Arpia.exito : Arpia.aviso) {
-            Text(tiene ? "🗝️ Archivo maestro cargado en este celular" : "🗝️ Falta el archivo maestro")
+            Text(tiene ? "🗝️ Celular autorizado (archivo maestro)" : "🗝️ Celular sin autorizar")
                 .font(.subheadline.weight(.bold))
-            Text(tiene ? "Con él y tu usuario puedes activar y finalizar alarmas."
-                       : "Para activar o finalizar alarmas carga el archivo maestro (.hermes) que entrega el administrador.")
+            Text(tiene ? "Con tu usuario puedes activar y finalizar alarmas desde aquí, hasta que se genere otro archivo maestro."
+                       : "Para activar o finalizar alarmas autoriza este celular con el archivo maestro (.hermes). Se carga una sola vez.")
                 .font(.caption).foregroundStyle(Arpia.textoSuave)
             if tiene {
-                BotonSecundario(texto: "Quitar de este celular", icono: "trash", color: Arpia.critico, accion: alQuitar)
+                BotonSecundario(texto: "Quitar autorización", icono: "trash", color: Arpia.critico, accion: alQuitar)
             } else {
-                BotonPrincipal(texto: "Cargar archivo maestro", icono: "key.fill", accion: alCargar)
+                BotonPrincipal(texto: "Autorizar con archivo maestro", icono: "key.fill", accion: alCargar)
             }
         }
     }
